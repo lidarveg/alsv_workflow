@@ -86,12 +86,13 @@ jobs:
         with:
           version: "0.8.22"
       - name: Export locked requirements
-        run: uv export --no-hashes --no-emit-project -o requirements.audit.txt
+        run: uv export --no-emit-project -o requirements.audit.txt
       - run: uvx pip-audit@2.9.0 -r requirements.audit.txt --disable-pip
 
   dependency-review:
     name: Dependency review
-    if: github.event_name == 'pull_request'
+    # Needs dependency graph, which is unavailable on private repos without Advanced Security.
+    if: github.event_name == 'pull_request' && github.event.repository.private == false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -105,6 +106,8 @@ jobs:
 
   codeql:
     name: CodeQL
+    # Code scanning upload needs Advanced Security on private repos; runs once the repo is public.
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     permissions:
       contents: read
