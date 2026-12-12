@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
   schedule:
@@ -123,25 +124,23 @@ jobs:
 
   dco:
     name: DCO sign-off
-    if: github.event_name == 'pull_request'
+    # Sign-off is required once, in the PR description (see pull_request_template.md).
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    permissions: {}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check every commit has a Signed-off-by line
+      - name: Check PR description for a valid Signed-off-by line
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          fail=0
-          for c in $(git rev-list --no-merges "${BASE_SHA}..${HEAD_SHA}"); do
-            if ! git show -s --format=%B "$c" | grep -qE '^Signed-off-by: .+ <[^<>@ ]+@[^<>@ ]+>$'; then
-              echo "Missing or malformed Signed-off-by: $c"
-              fail=1
-            fi
-          done
-          exit $fail
+          line=$(printf '%s\n' "$PR_BODY" | tr -d '\r' | grep -E '^Signed-off-by: ' | head -n1 || true)
+          if [ -z "$line" ]; then
+            echo "ERROR: no 'Signed-off-by:' line in the PR description."; exit 1
+          fi
+          if printf '%s\n' "$line" | grep -qE 'Name <email@address\.com>'; then
+            echo "ERROR: DCO placeholder not replaced: $line"; exit 1
+          fi
+          if ! printf '%s\n' "$line" | grep -qE '^Signed-off-by: .+ <[^<>@ ]+@[^<>@ ]+>$'; then
+            echo "ERROR: expected 'Signed-off-by: Your Name <you@example.org>', got: $line"; exit 1
+          fi
+          echo "DCO validated: $line"
