@@ -17,3 +17,5 @@ dependencies = [
 
 [tool.uv]
 package = false
+# Wait 7 days before resolving newly published releases (needs uv >= 0.9.17).
+exclude-newer = "7 days"
