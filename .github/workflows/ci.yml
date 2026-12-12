@@ -69,7 +69,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.12"
-      - run: uvx bandit@1.8.6 -r . -ll --confidence-level medium --exclude ./.venv
+      # bandit 1.8.6 crashes on Python 3.14 (the default uvx picks on the runner); pin 3.12.
+      - run: uvx --python 3.12 bandit@1.8.6 -r . -ll --confidence-level medium --exclude ./.venv
       # semgrep 1.137.0 does not pin pydantic; unpinned, uvx resolves a release that breaks its
       # bundled MCP module at import. Pin Python and pydantic until semgrep is upgraded.
       - run: uvx --python 3.12 --with pydantic==2.11.10 semgrep@1.137.0 scan --config p/owasp-top-ten --config p/secrets --error --metrics=off .

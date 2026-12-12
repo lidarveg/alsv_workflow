@@ -5,7 +5,7 @@ you help advance remote sensing science and ensure our tools are robust, transpa
 
 ## Intellectual Property & Licensing
 
-This project is led by the University of Queensland, and all contributions are governed by the **MIT License** (see the [LICENSE](LICENSE) file).
+This project is led by the University of Queensland, and all contributions are governed by the **MIT License** (see the [LICENSE](../LICENSE) file).
 
 * **For  Government Employees:** When you contribute, the copyright of your specific changes remains with **The State in which they are employed**,
 but you are licensing those changes to the project and the public under the MIT license.
