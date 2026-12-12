@@ -1,0 +1,22 @@
+[project]
+name = "alsv-workflow"
+version = "0.1.0"
+description = "Scripts for running lidarveg/airborne_ls in an hpc+ auto environment"
+readme = "README.md"
+authors = [
+    { name = "Nicholas Goodwinn", email = "nicholas.goodwinn@uq.edu.au" }
+]
+requires-python = ">=3.9"
+dependencies = [
+    "numpy<2",
+    "tomli_w",
+    "tomli",
+    "laspy[lazrs]",
+]
+
+[project.scripts]
+alsv-workflow = "alsv_workflow:main"
+
+[build-system]
+requires = ["uv_build>=0.11.8,<0.12.0"]
+build-backend = "uv_build"
