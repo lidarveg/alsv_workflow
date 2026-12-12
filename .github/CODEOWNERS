@@ -4,8 +4,6 @@
 # Security- and governance-sensitive files
 /.github/               @rdenham
 /.pre-commit-config.yaml @rdenham
-/SECURITY.md            @rdenham
 /LICENSE                @rdenham
-/CONTRIBUTING.md        @rdenham
 /CONTRIBUTORS.md        @rdenham
 /pyproject.toml         @rdenham

@@ -3,8 +3,8 @@
 """
 example with minimum user required arguements:
 
-./build_alsv_toml.py \
-    --proj projname \
+alsv-build-toml \
+    --project projname \
     --year 2025 \
     --epsg 7855 \
     --indir /path/to/projname/

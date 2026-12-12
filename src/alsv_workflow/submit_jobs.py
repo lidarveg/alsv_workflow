@@ -1,14 +1,16 @@
 """Submit and monitor workflow jobs on any scheduler from ``schedulers.py``."""
 
 import os
+import shlex
+import sys
 import time
 from pathlib import Path
 
 from alsv_workflow.alsv_build_jobs import build_cmd
 
-# TODO: the archive jobs need the real interpreter or container command here.
-# This placeholder is carried over unchanged from the earlier scripts.
-ARCHIVE_CMD_PREFIX = " ################## NEEDS TO BE UPDATED / container "
+# Archive jobs run this package with the interpreter that launched the workflow.
+# It must be visible from the compute nodes (for example on a shared filesystem).
+ARCHIVE_CMD = f"{shlex.quote(sys.executable)} -m alsv_workflow.build_data_archives"
 
 ####################################################################################################
 
@@ -139,9 +141,7 @@ def run_wkf_step(
     fn_status.touch()
 
 
-def submit_archive_jobs(
-    scheduler, config, cwd, memperjob=20, timeperjob=20, dummy=False
-):
+def submit_archive_jobs(scheduler, config, memperjob=20, timeperjob=20, dummy=False):
     """Submit jobs that build the ba2 and ba3 archives. Does not wait for them."""
     proc_dir = Path(config["directories"]["outdr_proc"])
 
@@ -165,8 +165,7 @@ def submit_archive_jobs(
     job_ids = []
     for idx, (prefix, archive_name) in enumerate(archives):
         cmd = build_cmd(
-            ARCHIVE_CMD_PREFIX,
-            f"{cwd}/build_data_archives.py",
+            ARCHIVE_CMD,
             indir1=config["directories"]["indir"],
             indir2=config["directories"]["outdr_proc"],
             ba2_fname=archive_name,

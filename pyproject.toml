@@ -15,7 +15,15 @@ dependencies = [
     "laspy[lazrs]",
 ]
 
+[project.scripts]
+alsv-build-toml = "alsv_workflow.build_alsv_toml:main"
+alsv-run = "alsv_workflow.run_alsv_project:main"
+alsv-build-archives = "alsv_workflow.build_data_archives:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
 [tool.uv]
-package = false
 # Wait 7 days before resolving newly published releases (needs uv >= 0.9.17).
 exclude-newer = "7 days"

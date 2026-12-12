@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 
 """
-./build_alsv_toml.py --indir /scratch/path_to_project/project_name/ --ii  r8 --project project_name --year 2026 --epsg 7855 --intilesize  1000 --filesperjob 5
-./run_alsv_project.py --toml /scratch/path_to_project/project_name/project_name_2026.toml
+alsv-build-toml --indir /scratch/path_to_project/project_name/ --ii  r8 --project project_name --year 2026 --epsg 7855 --intilesize  1000 --filesperjob 5
+alsv-run --toml /scratch/path_to_project/project_name/project_name_2026.toml
 
 """
 
@@ -154,7 +154,7 @@ def get_demf(directory):
 
 
 ##############################################################################
-def run_workflow(job_cmds, config, cmdargs, cwd):
+def run_workflow(job_cmds, config, cmdargs):
     """
     NEED TO ADD A CHECK FOR COMPLETED STAGES?
     """
@@ -268,7 +268,7 @@ def run_workflow(job_cmds, config, cmdargs, cwd):
     ### create ba2 and ba3 archive
     ## might need to increase times/mem for extra large projects??
     submit_jobs.submit_archive_jobs(
-        scheduler, config, cwd, memperjob=20, timeperjob=20, dummy=cmdargs.dummy
+        scheduler, config, memperjob=20, timeperjob=20, dummy=cmdargs.dummy
     )
 
 
@@ -278,7 +278,6 @@ def run_workflow(job_cmds, config, cmdargs, cwd):
 def main(args=None):
     if args is None:
         args = sys.argv[1:]
-    cwd = Path.cwd()  ## probably not good practice
     cmdargs = getCmdargs(args)
     with open(cmdargs.toml, "rb") as f:
         config = tomli.load(f)
@@ -288,7 +287,7 @@ def main(args=None):
         Path(outdr).mkdir(parents=True, exist_ok=True)
 
     job_cmds = generate_cmd2submit(["--toml", cmdargs.toml])
-    run_workflow(job_cmds, config, cmdargs, cwd)
+    run_workflow(job_cmds, config, cmdargs)
 
 
 if __name__ == "__main__":
