@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "Nicholas Goodwinn", email = "nicholas.goodwinn@uq.edu.au" }
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = [
     "numpy>=2",
     "tomli_w",
