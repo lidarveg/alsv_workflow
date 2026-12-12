@@ -199,6 +199,41 @@ failed stage stops the workflow with an error that names the job and its log.
 
 The archive jobs are submitted but not waited for.
 
+## Container image
+
+The processing jobs run [airborne-ls](https://github.com/lidarveg/airborne-ls)
+from a container image. `docker/Dockerfile` builds it and
+`.github/workflows/container.yml` publishes it to GitHub Container Registry as
+`ghcr.io/lidarveg/airborne-ls`:
+
+| Tag | Contents |
+|---|---|
+| `latest` | airborne-ls `main`. Rebuilt when `docker/` changes on `main`, and weekly. |
+| `<tag>` (for example `0.9.0`) | The airborne-ls release with the same tag. Built once, when the tag is first seen. |
+
+Pull requests that touch `docker/` build and scan the image but do not publish
+it. Every image is scanned with Trivy before it is pushed, and the build fails on
+fixable High or Critical findings.
+
+To build a specific airborne-ls tag by hand, run the **Container image**
+workflow from the Actions tab and enter the tag.
+
+Each image records where it came from: OCI labels (revision, source, version,
+licence, creation time) plus GitHub-specific ones (workflow run URL, commit URL,
+branch or tag, airborne-ls ref). The same data is in the image as
+`/etc/alsv/build_info.json`. It contains no email addresses.
+
+```bash
+docker inspect --format '{{json .Config.Labels}}' ghcr.io/lidarveg/airborne-ls:latest
+apptainer inspect --labels airborne-ls_0.9.0.sif
+```
+
+On the HPC, pull the image with Apptainer:
+
+```bash
+apptainer pull airborne-ls_0.9.0.sif docker://ghcr.io/lidarveg/airborne-ls:0.9.0
+```
+
 ## Schedulers
 
 `src/alsv_workflow/schedulers.py` defines a `Scheduler` base class with `PBS` and `Slurm`

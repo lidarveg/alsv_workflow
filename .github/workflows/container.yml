@@ -1,0 +1,226 @@
+name: Container image
+
+# Builds the image in docker/Dockerfile with airborne-ls installed and publishes it to GHCR.
+#   latest   built from airborne-ls main. Rebuilt on every change to docker/ on this
+#            repo's main branch, and weekly to pick up base image patches.
+#   <tag>    one image per airborne-ls release tag (for example 0.9.0), with the same name
+#            as the tag. Built once, when the tag is first seen, and not rebuilt.
+# Pull requests build and scan the image but never push.
+
+on:
+  pull_request:
+    paths:
+      - "docker/**"
+      - ".github/workflows/container.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docker/**"
+      - ".github/workflows/container.yml"
+  schedule:
+    - cron: "23 4 * * 1" # weekly: refresh latest, and build any new airborne-ls tags
+  workflow_dispatch:
+    inputs:
+      airborne_ls_tag:
+        description: "Build only this airborne-ls tag (for example 0.9.0). Overwrites an existing image tag. Leave empty to build latest and any missing tags."
+        required: false
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: container-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/lidarveg/airborne-ls # GHCR image names must be lower case
+  UPSTREAM: lidarveg/airborne-ls
+  TRIVY_VERSION: "0.77.0"
+  TRIVY_SHA256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+
+jobs:
+  plan:
+    name: Plan image builds
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read # to check which release tags already have an image
+    outputs:
+      builds: ${{ steps.plan.outputs.builds }}
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GHCR (to check existing tags)
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Decide what to build
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.airborne_ls_tag }}
+        run: |
+          set -euo pipefail
+          builds='[]'
+          add() { builds=$(jq -c --arg ref "$1" --arg tag "$2" '. + [{ref: $ref, tag: $tag}]' <<<"$builds"); }
+          list_tags() { git ls-remote --tags --refs "https://github.com/${UPSTREAM}.git" | sed 's#.*refs/tags/##'; }
+
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            # A specific tag was requested. Validate before it reaches any build step.
+            if ! [[ "$INPUT_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+              echo "Invalid tag: $INPUT_TAG"; exit 1
+            fi
+            if ! list_tags | grep -Fxq -- "$INPUT_TAG"; then
+              echo "No tag '$INPUT_TAG' in ${UPSTREAM}"; exit 1
+            fi
+            add "$INPUT_TAG" "$INPUT_TAG"
+          else
+            add main latest
+            if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; then
+              # Add release tags that do not have an image yet.
+              for t in $(list_tags | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' || true); do
+                if ! docker buildx imagetools inspect "${IMAGE}:${t}" >/dev/null 2>&1; then
+                  add "$t" "$t"
+                fi
+              done
+            fi
+          fi
+          echo "Builds: $builds"
+          echo "builds=$builds" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build, scan and push (${{ matrix.tag }})
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push only; pull requests never push
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
+    env:
+      CANDIDATE: alsv-candidate:scan
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Install Trivy (pinned, checksum verified)
+        run: |
+          curl -sSfL -o trivy.tgz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz trivy
+
+      - name: Scan Dockerfile for misconfigurations
+        run: ./trivy config docker --exit-code 1 --severity HIGH,CRITICAL
+
+      - name: Collect build metadata
+        id: meta
+        env:
+          SERVER_URL: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          AIRBORNE_REF: ${{ matrix.ref }}
+          IMAGE_TAG: ${{ matrix.tag }}
+        run: |
+          set -euo pipefail
+          proj="${SERVER_URL}/${REPO}"
+          jq -n \
+            --arg vendor "${SERVER_URL}/${OWNER}" \
+            --arg authors "${SERVER_URL}/${ACTOR}" \
+            --arg revision "$SHA" \
+            --arg projurl "$proj" \
+            --arg commiturl "${proj}/commit/${SHA}" \
+            --arg ref "$REF_NAME" \
+            --arg runurl "${proj}/actions/runs/${RUN_ID}/attempts/${RUN_ATTEMPT}" \
+            --arg pr "$PR_NUMBER" \
+            --arg prurl "${proj}/pull/${PR_NUMBER}" \
+            --arg als_ref "$AIRBORNE_REF" \
+            --arg version "$IMAGE_TAG" \
+            --arg created "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{buildinfo: ({
+               "org.opencontainers.image.vendor": $vendor,
+               "org.opencontainers.image.authors": $authors,
+               "org.opencontainers.image.revision": $revision,
+               "org.opencontainers.image.source": $projurl,
+               "org.opencontainers.image.documentation": $projurl,
+               "org.opencontainers.image.url": $projurl,
+               "org.opencontainers.image.licenses": "MIT",
+               "org.opencontainers.image.created": $created,
+               "org.opencontainers.image.version": $version,
+               "org.opencontainers.image.description": ("airborne-ls (" + $als_ref + ") for the alsv_workflow"),
+               "vcs-url": $projurl,
+               "com.github.actions.user": $authors,
+               "com.github.actions.tagorbranch": $ref,
+               "com.github.actions.runurl": $runurl,
+               "com.github.actions.commiturl": $commiturl,
+               "com.github.actions.airborne-ls-ref": $als_ref
+             } + (if $pr != "" then {"com.github.actions.prurl": $prurl} else {} end))}' \
+            > build_info.json
+          jq . build_info.json
+          {
+            echo "b64=$(jq -c . build_info.json | base64 -w0)"
+            delim="EOF_$(openssl rand -hex 8)"
+            echo "labels<<${delim}"
+            jq -r '.buildinfo | to_entries[] | "\(.key)=\(.value)"' build_info.json
+            echo "${delim}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build image (not pushed yet)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker
+          load: true
+          tags: ${{ env.CANDIDATE }}
+          build-args: |
+            AIRBORNE_LS_REF=${{ matrix.ref }}
+            BUILD_INFO_B64=${{ steps.meta.outputs.b64 }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.tag }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.tag }}
+
+      - name: Scan image for vulnerabilities
+        run: ./trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$CANDIDATE"
+
+      # Wiz CLI scan: requires credentials from ITS Platform Services (WIZ_CLIENT_ID and
+      # WIZ_CLIENT_SECRET as repository secrets). Enable once they are provisioned.
+      # - name: Wiz image scan
+      #   env:
+      #     WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
+      #     WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
+      #   run: wizcli image scan --image "$CANDIDATE" --policy "<policy name>" --fail-on HIGH
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: docker
+          push: true
+          tags: ${{ env.IMAGE }}:${{ matrix.tag }}
+          build-args: |
+            AIRBORNE_LS_REF=${{ matrix.ref }}
+            BUILD_INFO_B64=${{ steps.meta.outputs.b64 }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.tag }}
