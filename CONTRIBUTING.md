@@ -10,7 +10,7 @@ This project is led by the University of Queensland, and all contributions are g
 * **For  Government Employees:** When you contribute, the copyright of your specific changes remains with **The State in which they are employed**,
 but you are licensing those changes to the project and the public under the MIT license.
 
-* **Sign-off Required:** To ensure legal clarity, we require a "Sign-off" on all significant Merge Requests (see below).
+* **Sign-off Required:** To ensure legal clarity, we require a "Sign-off" on every Pull Request (see below).
 
 ## Getting Started
 
@@ -26,9 +26,11 @@ git config user.email "your.name@department.qld.gov.au"
 
 Before pushing code, you must install our pre-commit hooks. These automatically check for accidentally included secrets, credentials, or large data files.
 
+Install `pre-commit` as a standalone tool (it is not a project dependency), then enable the hooks in your clone:
+
 ```bash
-uv add --dev pre-commit
-uv run pre-commit install
+uv tool install pre-commit
+pre-commit install
 ```
 
 ## AI-Assisted Coding
@@ -37,17 +39,19 @@ provided the following rules are followed:
 
 * No Sensitive Context: Never paste internal server URLs, credentials, or Protected PII into AI prompts.
 * Human Review: You are responsible for the code you commit. All AI-generated logic must be reviewed and tested by you.
-* Transparency: For significant AI-generated blocks, a brief note in the Merge Request description is appreciated.
+* Transparency: For significant AI-generated blocks, a brief note in the Pull Request description is appreciated.
 
 
 ## The Development Process
 
-### Merge Requests (MRs)
-Fork/Branch: Create a feature branch for your work.
+### Pull Requests (PRs)
+Issue/Branch: Where possible, start from an issue and use "Create a branch" in its Development sidebar.
+Otherwise create a feature branch (or a fork) for your work. Open the PR against `main`;
+changes cannot be pushed to `main` directly once branch protection is enabled.
 
 Small Commits: Keep commits focused and descriptive.
 
-The Sign-off: When opening an MR, please use the provided template. You must check the box certifying that:
+The Sign-off: When opening a PR, please use the provided template (`.github/pull_request_template.md`). You must complete the checklist, certifying that:
 
 The code is your original work or properly attributed.
 
@@ -98,15 +102,16 @@ By making a contribution to this project, I certify that:
     this project or the open source license(s) involved.
 ```
 
-Merge requests by default will be blocked unless the merge request description
-includes a statement
+Pull requests are blocked by CI unless the PR description includes a line
 ```
 Signed-off-by: Name <email@address.com>
 ```
 
-with the name replaced with the MR author's details. Since this project
-uses a MR template, authors just need to make sure they edit this value
-in the MR description.
+with the name and email replaced with the PR author's details. The sign-off
+is given once, in the PR description, and is not required on every commit.
+Since this project uses a PR template, authors just need to edit this value
+in the PR description. Editing the description re-runs the check.
+Dependabot PRs are exempt.
 
 ### Code Style
-We use Ruff for Python formatting. Please run `ruff check .` before submitting your MR. Our CI/CD pipeline will also check this automatically.
+We use Ruff for Python formatting. Please run `ruff check .` before submitting your PR. Our CI/CD pipeline will also check this automatically.
