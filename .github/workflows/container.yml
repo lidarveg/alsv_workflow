@@ -105,6 +105,16 @@ jobs:
     env:
       CANDIDATE: alsv-candidate:scan
     steps:
+      # The GDAL base image plus the Python environment is several GB, and Trivy exports a
+      # further copy before scanning. Remove preinstalled toolchains this job does not use.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          docker image prune --all --force > /dev/null
+          df -h /
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -192,16 +202,26 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.tag }}
 
       - name: Scan image for vulnerabilities
+        env:
+          # Trivy writes an export of the image to its temporary directory. /mnt is the
+          # runner's large temporary disk.
+          TRIVY_TMP: /mnt/trivy-tmp
         run: |
+          sudo mkdir -p "$TRIVY_TMP"
+          sudo chown "$(id -un)" "$TRIVY_TMP"
+          export TMPDIR="$TRIVY_TMP"
+          df -h / /mnt
           set +e
           ./trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
             --format json --output trivy-image.json "$CANDIDATE"
           rc=$?
           set -e
-          ./trivy convert --format table --severity HIGH,CRITICAL trivy-image.json
-          echo "Python findings with file paths:"
-          jq -r '.Results[]? | select(.Class == "lang-pkgs") | .Vulnerabilities[]?
-                 | "\(.PkgName) \(.InstalledVersion) \(.VulnerabilityID) \(.PkgPath // "-")"' trivy-image.json
+          if [ -f trivy-image.json ]; then
+            ./trivy convert --format table --severity HIGH,CRITICAL trivy-image.json
+            echo "Python findings with file paths:"
+            jq -r '.Results[]? | select(.Class == "lang-pkgs") | .Vulnerabilities[]?
+                   | "\(.PkgName) \(.InstalledVersion) \(.VulnerabilityID) \(.PkgPath // "-")"' trivy-image.json
+          fi
           exit "$rc"
 
       # Wiz CLI scan: requires credentials from ITS Platform Services (WIZ_CLIENT_ID and
