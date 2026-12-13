@@ -192,7 +192,17 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.tag }}
 
       - name: Scan image for vulnerabilities
-        run: ./trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$CANDIDATE"
+        run: |
+          set +e
+          ./trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed \
+            --format json --output trivy-image.json "$CANDIDATE"
+          rc=$?
+          set -e
+          ./trivy convert --format table --severity HIGH,CRITICAL trivy-image.json
+          echo "Python findings with file paths:"
+          jq -r '.Results[]? | select(.Class == "lang-pkgs") | .Vulnerabilities[]?
+                 | "\(.PkgName) \(.InstalledVersion) \(.VulnerabilityID) \(.PkgPath // "-")"' trivy-image.json
+          exit "$rc"
 
       # Wiz CLI scan: requires credentials from ITS Platform Services (WIZ_CLIENT_ID and
       # WIZ_CLIENT_SECRET as repository secrets). Enable once they are provisioned.

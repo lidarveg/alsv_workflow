@@ -2,11 +2,12 @@
 
 # Image with airborne-ls installed, built by .github/workflows/container.yml.
 # Adapted from https://github.com/lidarveg/airborne-ls/blob/main/examples/Dockerfile
-# Local changes: UV_VERSION is pinned, build metadata is added, and the image runs as
-# a non-root user.
+# Local changes: UV_VERSION is pinned, GDAL is newer than the example (CVE-2026-49014 is
+# fixed from 3.13.1), OS packages are upgraded, build metadata is added, and the image
+# runs as a non-root user.
 
 # ---- Versions (override with --build-arg) ----------------------------------
-ARG GDAL_VERSION=3.12.4
+ARG GDAL_VERSION=3.13.3
 # Pin this to a specific uv release (e.g. 0.9.x) for reproducible builds
 ARG UV_VERSION=0.13.12
 
@@ -18,7 +19,9 @@ ARG AIRBORNE_LS_REF=main
 
 # ---- System build tools ----------------------------------------------------
 # No python3-dev: uv-managed Python ships its own headers.
+# "upgrade" applies Ubuntu security fixes released since the base image was built.
 RUN  apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends build-essential git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
