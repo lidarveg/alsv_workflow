@@ -3,8 +3,8 @@
 # Image with airborne-ls installed, built by .github/workflows/container.yml.
 # Adapted from https://github.com/lidarveg/airborne-ls/blob/main/examples/Dockerfile
 # Local changes: UV_VERSION is pinned, GDAL is newer than the example (CVE-2026-49014 is
-# fixed from 3.13.1), OS packages are upgraded, the unused pebble test server is removed,
-# build metadata is added, and the image runs as a non-root user.
+# fixed from 3.13.1), OS packages are upgraded, the unused pebble test server and bundled pip are
+# removed, build metadata is added, and the image runs as a non-root user.
 
 # ---- Versions (override with --build-arg) ----------------------------------
 ARG GDAL_VERSION=3.13.3
@@ -48,6 +48,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  && uv add "git+https://github.com/lidarveg/airborne-ls@${AIRBORNE_LS_REF}" \
  && uv run python -c "from osgeo import gdal, gdal_array; print('GDAL bindings', gdal.__version__)" \
  && uv run alsv_tile_products --help > /dev/null
+
+# The uv-managed Python bundles pip, which vendors pkg_resources from setuptools 70.3.0.
+# Scanners report that version as CVE-2025-47273 (setuptools.package_index), which pip does not
+# ship. Nothing here uses pip (uv manages the environment), so remove it.
+RUN rm -rf /opt/uv-python/*/lib/python3*/site-packages/pip \
+           /opt/uv-python/*/lib/python3*/site-packages/pip-*.dist-info \
+           /opt/uv-python/*/bin/pip*
 
 # Make the venv's commands available without activation
 ENV VIRTUAL_ENV=/opt/alsenv/.venv \

@@ -225,14 +225,6 @@ jobs:
           fi
           exit "$rc"
 
-      - name: Locate setuptools copies in the image (diagnostic)
-        if: failure() && steps.scan.conclusion == 'failure'
-        run: |
-          docker run --rm --entrypoint bash "$CANDIDATE" -c '
-            find / -xdev \( -name "setuptools-*" -o -name "pkg_resources" \) -not -path "/proc/*" 2>/dev/null | head -30
-            echo "--- dpkg:"; dpkg -l | grep -i setuptools || true
-            echo "--- python3 -m pip list (venv):"; /opt/alsenv/.venv/bin/python -m pip list 2>/dev/null | grep -i setuptools || true'
-
       # Wiz CLI scan: requires credentials from ITS Platform Services (WIZ_CLIENT_ID and
       # WIZ_CLIENT_SECRET as repository secrets). Enable once they are provisioned.
       # - name: Wiz image scan
