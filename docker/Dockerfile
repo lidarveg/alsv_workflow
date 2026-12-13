@@ -3,8 +3,8 @@
 # Image with airborne-ls installed, built by .github/workflows/container.yml.
 # Adapted from https://github.com/lidarveg/airborne-ls/blob/main/examples/Dockerfile
 # Local changes: UV_VERSION is pinned, GDAL is newer than the example (CVE-2026-49014 is
-# fixed from 3.13.1), OS packages are upgraded, build metadata is added, and the image
-# runs as a non-root user.
+# fixed from 3.13.1), OS packages are upgraded, the unused pebble test server is removed,
+# build metadata is added, and the image runs as a non-root user.
 
 # ---- Versions (override with --build-arg) ----------------------------------
 ARG GDAL_VERSION=3.13.3
@@ -20,8 +20,12 @@ ARG AIRBORNE_LS_REF=main
 # ---- System build tools ----------------------------------------------------
 # No python3-dev: uv-managed Python ships its own headers.
 # "upgrade" applies Ubuntu security fixes released since the base image was built.
+# pebble (an ACME test server) ships in the base image, is built with a Go runtime that has
+# known vulnerabilities, and has no fixed Ubuntu package. Nothing here uses it, so remove it.
 RUN  apt-get update \
  && apt-get upgrade -y \
+ && if dpkg -s pebble >/dev/null 2>&1; then apt-get purge -y pebble; fi \
+ && rm -f /usr/bin/pebble \
  && apt-get install -y --no-install-recommends build-essential git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
