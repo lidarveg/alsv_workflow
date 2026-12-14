@@ -1,6 +1,6 @@
 [project]
 name = "alsv-workflow"
-version = "0.1.0"
+version = "0.1.0rc1"
 description = "Scripts for running lidarveg/airborne_ls in an hpc+ auto environment"
 readme = "README.md"
 authors = [
