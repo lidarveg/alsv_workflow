@@ -209,7 +209,7 @@ from a container image. `docker/Dockerfile` builds it and
 | Tag | Contents |
 |---|---|
 | `latest` | airborne-ls `main`. Rebuilt when `docker/` changes on `main`, and weekly. |
-| `<tag>` (for example `0.9.0`) | The airborne-ls release with the same tag. Built once, when the tag is first seen. |
+| `<tag>` (for example `0.9.0`) | The airborne-ls release with the same tag. Built once, by the first push to `main`, weekly run or manual run that finds no image for it. |
 
 Pull requests that touch `docker/` build and scan the image but do not publish
 it. Every image is scanned with Trivy before it is pushed, and the build fails on
