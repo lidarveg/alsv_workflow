@@ -4,7 +4,8 @@
 # Adapted from https://github.com/lidarveg/airborne-ls/blob/main/examples/Dockerfile
 # Local changes: UV_VERSION is pinned, GDAL is newer than the example (CVE-2026-49014 is
 # fixed from 3.13.1), OS packages are upgraded, the unused pebble test server and bundled pip are
-# removed, build metadata is added, and the image runs as a non-root user.
+# removed, build metadata is added, RichDEM is installed (needed by alsv_flowacc), and the image
+# runs as a non-root user.
 
 # ---- Versions (override with --build-arg) ----------------------------------
 ARG GDAL_VERSION=3.13.3
@@ -16,6 +17,11 @@ FROM ghcr.io/osgeo/gdal:ubuntu-full-${GDAL_VERSION}
 
 ARG PYTHON_VERSION=3.12
 ARG AIRBORNE_LS_REF=main
+# RichDEM is an optional airborne-ls dependency that alsv_flowacc needs. The PyPI package
+# "richdem" was last released in 2018 and has no Python 3.12 wheel, so use py-richdem
+# (https://github.com/mcflugen/py-richdem), which provides the same "richdem" module.
+# 2.2.0rc3 is a release candidate; it is the newest release on PyPI. Pin it exactly.
+ARG RICHDEM_VERSION=2.2.0rc3
 
 # ---- System build tools ----------------------------------------------------
 # No python3-dev: uv-managed Python ships its own headers.
@@ -46,8 +52,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
         "$(gdal-config --version)" >> pyproject.toml \
  && cat pyproject.toml \
  && uv add "git+https://github.com/lidarveg/airborne-ls@${AIRBORNE_LS_REF}" \
+            "py-richdem==${RICHDEM_VERSION}" \
  && uv run python -c "from osgeo import gdal, gdal_array; print('GDAL bindings', gdal.__version__)" \
- && uv run alsv_tile_products --help > /dev/null
+ && uv run python -c "import richdem; print('RichDEM', richdem.richdem_version)" \
+ && uv run alsv_tile_products --help > /dev/null \
+ && uv run alsv_flowacc --help > /dev/null
 
 # The uv-managed Python bundles pip, which vendors pkg_resources from setuptools 70.3.0.
 # Scanners report that version as CVE-2025-47273 (setuptools.package_index), which pip does not
