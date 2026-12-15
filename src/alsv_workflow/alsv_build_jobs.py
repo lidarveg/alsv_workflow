@@ -49,7 +49,7 @@ def get_projectsummarystats_cmd(config):
     """
     alsv_projectsummarystats.py [-h] [--indir INDIR]
     """
-    cmd = build_cmd("alsv_projectsummarystats.py", indir=config["directories"]["indir"])
+    cmd = build_cmd("alsv_projectsummarystats", indir=config["directories"]["indir"])
     return cmd
 
 
@@ -61,7 +61,7 @@ def get_lidar_standardisation_cmd(config):
                                      YEAR [--excludeclasses EXCLUDECLASSES] [--minz MINZ] [--maxz MAXZ] [--binsize BINSIZE]
     """
     cmd = build_cmd(
-        "alsv_lidar_standardisation.py",
+        "alsv_lidar_standardisation",
         indir=config["directories"]["indir"],
         outdir=config["directories"]["outdr_proc"],
         minlasversion=f"{config['drivers']['minlasversion'][0]}.{config['drivers']['minlasversion'][1]}",
@@ -86,7 +86,7 @@ def get_addhag_cmd(config):
                       [--noparallelread]
     """
     cmd = build_cmd(
-        "alsv_addhag.py",
+        "alsv_addhag",
         indir=config["directories"]["outdr_proc"],
         tilesize=int(config["resolutions"]["outtilesize"]),
         binmargin=config["resolutions"]["binmargin"],
@@ -102,7 +102,7 @@ def get_tile_products_cmd(config):
                              [--reporttimings]
     """
     cmd = build_cmd(
-        "alsv_tile_products.py",
+        "alsv_tile_products",
         indir=config["directories"]["outdr_proc"],
         tilesize=int(config["resolutions"]["outtilesize"]),
         pixsize=config["resolutions"]["pixsize"],
@@ -120,7 +120,7 @@ def get_dem_gapfill_cmd(config):
                           [--demfile DEMFILE] [--indir INDIR] [--groupMofN M N] [--pixsize PIXSIZE] [--driver DRIVER]
     """
     cmd = build_cmd(
-        "alsv_dem_gapfill.py",
+        "alsv_dem_gapfill",
         indir=config["directories"]["outdr_proc"],
         tilesize=int(config["resolutions"]["outtilesize"]),
         pixsize=config["resolutions"]["pixsize"],
@@ -138,7 +138,7 @@ def get_canopyheightmodel_cmd(config):
                                  [--skipexisting]
     """
     cmd = build_cmd(
-        "alsv_canopyheightmodel.py",
+        "alsv_canopyheightmodel",
         indir=config["directories"]["outdr_proc"],
         tilesize=int(config["resolutions"]["outtilesize"]),
         pixsize=config["resolutions"]["chm_pixsize"],
@@ -157,7 +157,7 @@ def get_product_mosaic_cmd(config):
                               [--stagecode STAGECODE] [--driver DRIVER]
     """
     cmd = build_cmd(
-        "alsv_product_mosaic.py",
+        "alsv_product_mosaic",
         indir=config["directories"]["outdr_proc"],
         outdir=config["directories"]["outdr_mos"],
         pixsize=config["resolutions"]["pixsize"],
@@ -179,7 +179,7 @@ def get_flowacc_cmd(config, demfile):
     demfile = None
 
     cmd = build_cmd(
-        "alsv_flowacc.py",
+        "alsv_flowacc",
         demfile,
         method=config["processing"]["flowacc_m"],
         driver=config["drivers"]["driver"],
