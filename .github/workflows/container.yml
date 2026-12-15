@@ -132,6 +132,16 @@ jobs:
       - name: Scan Dockerfile for misconfigurations
         run: ./trivy config docker --exit-code 1 --severity HIGH,CRITICAL
 
+      - name: Check THIRD-PARTY.md lists the pinned RichDEM version
+        run: |
+          set -euo pipefail
+          v="$(sed -n 's/^ARG RICHDEM_VERSION=//p' docker/Dockerfile)"
+          test -n "$v" || { echo "RICHDEM_VERSION not found in docker/Dockerfile"; exit 1; }
+          grep -qF "py-richdem ${v}" THIRD-PARTY.md || {
+            echo "THIRD-PARTY.md does not mention py-richdem ${v}. Update it (version and source commits)."
+            exit 1
+          }
+
       - name: Collect build metadata
         id: meta
         env:
@@ -149,6 +159,8 @@ jobs:
         run: |
           set -euo pipefail
           proj="${SERVER_URL}/${REPO}"
+          # The licences label names the code we add (MIT) and py-richdem (GPL-3.0-only). The image
+          # also holds Ubuntu, GDAL and Python packages under their own licences; see THIRD-PARTY.md.
           jq -n \
             --arg vendor "${SERVER_URL}/${OWNER}" \
             --arg authors "${SERVER_URL}/${ACTOR}" \
@@ -169,7 +181,7 @@ jobs:
                "org.opencontainers.image.source": $projurl,
                "org.opencontainers.image.documentation": $projurl,
                "org.opencontainers.image.url": $projurl,
-               "org.opencontainers.image.licenses": "MIT",
+               "org.opencontainers.image.licenses": "MIT AND GPL-3.0-only",
                "org.opencontainers.image.created": $created,
                "org.opencontainers.image.version": $version,
                "org.opencontainers.image.description": ("airborne-ls (" + $als_ref + ") for the alsv_workflow"),
@@ -226,6 +238,40 @@ jobs:
                    | "\($t)  \(.PkgName) \(.InstalledVersion) \(.VulnerabilityID) \(.PkgPath // "-")"' trivy-image.json
           fi
           exit "$rc"
+
+      # Licence report. Informational: it does not fail the build. The image is Ubuntu plus GPL
+      # software (py-richdem and others), so findings in the "restricted" class are expected.
+      # Only licences Trivy classes as "forbidden" or "unknown" raise a warning annotation.
+      # See THIRD-PARTY.md.
+      - name: Report licences in the image
+        env:
+          TRIVY_TMP: /mnt/trivy-tmp
+          IMAGE_TAG: ${{ matrix.tag }}
+        run: |
+          set -euo pipefail
+          export TMPDIR="$TRIVY_TMP"
+          ./trivy image --scanners license --format json --output trivy-license.json "$CANDIDATE"
+          {
+            echo "### Licences in the image (${IMAGE_TAG})"
+            echo
+            echo "Packages by Trivy licence category:"
+            echo
+            echo '```'
+            jq -r '[.Results[]?.Licenses[]?] | group_by(.Category)
+                   | map("\(.[0].Category): \(map(.PkgName) | unique | length) packages")[]' trivy-license.json
+            echo '```'
+            echo
+            echo "Python packages that are not permissive or notice-only:"
+            echo
+            echo '```'
+            jq -r '.Results[]? | select(.Target == "Python") | .Licenses[]?
+                   | select(.Category != "notice" and .Category != "permissive" and .Category != "unencumbered")
+                   | "\(.PkgName)  \(.Name)  (\(.Category))"' trivy-license.json | sort -u
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -r '.Results[]?.Licenses[]? | select(.Category == "forbidden" or .Category == "unknown")
+                 | "\(.PkgName) \(.Name) (\(.Category))"' trivy-license.json | sort -u \
+            | while read -r line; do echo "::warning title=Licence needs review::${line}"; done
 
       # Wiz CLI scan: requires credentials from ITS Platform Services (WIZ_CLIENT_ID and
       # WIZ_CLIENT_SECRET as repository secrets). Enable once they are provisioned.
