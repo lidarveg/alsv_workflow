@@ -216,6 +216,12 @@ which `alsv_flowacc` needs. Its version is the `RICHDEM_VERSION` build argument
 in `docker/Dockerfile`. The `richdem` package on PyPI is unmaintained, so do not
 install it in its place.
 
+py-richdem is licensed GPL-3.0-only, while this repository is MIT. The code in this
+repository does not use it. If you copy or redistribute the image, see
+[THIRD-PARTY.md](THIRD-PARTY.md) for its licence, where to get its source, and how to
+find the licences of everything else in the image. CI prints a licence summary for
+every image build.
+
 Pull requests that touch `docker/` build and scan the image but do not publish
 it. Every image is scanned with Trivy before it is pushed, and the build fails on
 fixable High or Critical findings.
