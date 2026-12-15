@@ -208,7 +208,7 @@ def get_number_jobs(config):
 def getCmdargs(inputargs):
     p = argparse.ArgumentParser()
     p.add_argument("--toml", help="alsv project toml file; fullpath+fname")
-    cmdargs = p.parse_args()
+    cmdargs = p.parse_args(inputargs)
 
     required_args = ["toml"]
     for argname in required_args:

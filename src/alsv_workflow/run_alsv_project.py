@@ -63,7 +63,7 @@ def getCmdargs(inputargs):
         action="store_true",
         help="Don't submit jobs, just create them.",
     )
-    cmdargs = p.parse_args()
+    cmdargs = p.parse_args(inputargs)
 
     required_args = ["toml"]
     for argname in required_args:
