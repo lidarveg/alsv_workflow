@@ -54,7 +54,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  && uv add "git+https://github.com/lidarveg/airborne-ls@${AIRBORNE_LS_REF}" \
             "py-richdem==${RICHDEM_VERSION}" \
  && uv run python -c "from osgeo import gdal, gdal_array; print('GDAL bindings', gdal.__version__)" \
- && uv run python -c "import richdem; print('RichDEM', richdem.richdem_version())" \
+ && uv run python -c "import richdem; print('RichDEM', richdem.richdem_version)" \
  && uv run alsv_tile_products --help > /dev/null \
  && uv run alsv_flowacc --help > /dev/null
 
