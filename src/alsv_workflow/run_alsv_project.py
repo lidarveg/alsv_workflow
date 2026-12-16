@@ -77,13 +77,9 @@ def getCmdargs(inputargs):
 def get_proCmd(script, config):
     """
     add container to command
-    """
-    # processingCommandName = (
-    #     f"apptainer exec --env PYTHONPATH='' {config["processing"]["prod_container"]} {script}"
-    #     )
-    ##testing!!!
+    """    
     processingCommandName = f"{config['processing']['prod_container']}{script}"
-    ####
+
     return processingCommandName
 
 
@@ -151,8 +147,56 @@ def get_demf(directory):
     print(f"Found DEM: {demfile}")
 
     return demfile
+    
+##############################################################################
+def estimate_memory_usage(indir):
+    """
+    testing - will need lots of files to be processed to test stability
+    
+    estimate memory usage for the alsv workflow
+    - reading the complete laz file(s) is likely 
+      the biggest user
+    - tasks that do not read in the .laz files can use less
+    - if tiles exceed 1km it might require a higher mulitplier?
+    """
 
+    memory_options = [4, 8, 12, 20, 48, 96]
+    
+    laslist = list(Path(indir).glob('*.las'))
+    lazlist = list(Path(indir).glob('*.laz'))
+    ff_sizes=[]
+    value = None
+    if len(laslist)>0 or len(lazlist)>0:
+        if len(laslist)>0:
+            for fn in laslist:
+                size_bytes = fn.stat().st_size
+                size_gb = size_bytes / 1024**3
+                ff_sizes.append(size_gb)                
+                file_type = 'LAS'
+        else:
+            for fn in lazlist:
+                size_bytes = fn.stat().st_size
+                size_gb = size_bytes / 1024**3
+                ff_sizes.append(size_gb)
+                file_type = 'LAZ'                
+        ff_sizes=np.array(ff_sizes)
+        max_fs = np.max(ff_sizes)
+        median_fs = np.median(ff_sizes)
+        percentile_99 = np.percentile(ff_sizes,99)
+        # print(f"File_type = {file_type}")
+        # print(f"Max File size: {max_fs:.2f} GiB")
+        # print(f"Median File size: {median_fs:.2f} GiB")
+        # print(f"99th Percentile File size: {percentile_99:.2f} GiB")
 
+        if file_type=="LAZ":
+            value = int(np.ceil(max_fs * 20))
+        else:
+            value = int(np.ceil(max_fs * 7))
+    else:
+        raise ValueError(f"Directory contains not las/laz files: {indir}")
+    est_mem = min(x for x in memory_options if x >= value)
+    #print(f" Estimate Memory Usage = {est_mem}")
+    return est_mem
 ##############################################################################
 def run_workflow(job_cmds, config, cmdargs):
     """
@@ -175,11 +219,17 @@ def run_workflow(job_cmds, config, cmdargs):
         cmdargs,
         wait_time,
         sleep_time,
+        memperjob=est_mem,
     )
     ## get pulse density and update toml
     if not cmdargs.no_auto_chm:
         get_pd_update_chm(log_dir, cmdargs.toml)
 
+    #############################
+    ## testing memory requirements
+    est_mem = estimate_memory_usage(config["directories"]["outdr_proc"])
+    #############################
+    
     submit_jobs.run_wkf_step(
         scheduler,
         "lidar_standardisation",
@@ -190,7 +240,14 @@ def run_workflow(job_cmds, config, cmdargs):
         cmdargs,
         wait_time,
         sleep_time,
+        memperjob=est_mem,
     )
+
+    #############################
+    ## testing memory requirements
+    est_mem = estimate_memory_usage(config["directories"]["indir"])
+    #############################
+    
     submit_jobs.run_wkf_step(
         scheduler,
         "addhag",
@@ -201,6 +258,7 @@ def run_workflow(job_cmds, config, cmdargs):
         cmdargs,
         wait_time,
         sleep_time,
+        memperjob=est_mem,
     )
     submit_jobs.run_wkf_step(
         scheduler,
@@ -212,6 +270,7 @@ def run_workflow(job_cmds, config, cmdargs):
         cmdargs,
         wait_time,
         sleep_time,
+        memperjob=est_mem,
     )
     submit_jobs.run_wkf_step(
         scheduler,
@@ -223,6 +282,7 @@ def run_workflow(job_cmds, config, cmdargs):
         cmdargs,
         wait_time,
         sleep_time,
+        memperjob=est_mem,
     )
     submit_jobs.run_wkf_step(
         scheduler,
@@ -234,6 +294,7 @@ def run_workflow(job_cmds, config, cmdargs):
         cmdargs,
         wait_time,
         sleep_time,
+        memperjob=est_mem,
     )
     submit_jobs.run_wkf_step(
         scheduler,
