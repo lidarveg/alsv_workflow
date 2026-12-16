@@ -234,15 +234,19 @@ def getCmdargs(inputargs):
 
     if cmdargs.outtilesize is None:
         cmdargs.outtilesize = cmdargs.intilesize
+        # if no outtilesize is set and 
+        # tiles are greater than 1000 x 1000m, set to 1000m as default
+        if cmdargs.intilesize>1000.
+            cmdargs.outtilesize = 1000.
 
-    if (
-        round(cmdargs.intilesize / cmdargs.outtilesize) * cmdargs.outtilesize
-        != cmdargs.intilesize
+    ## resized tiles need to be smaller than intilesize
+    if (cmdargs.outtilesize <= 0
+        or cmdargs.outtilesize > cmdargs.intilesize
+        or cmdargs.intilesize % cmdargs.outtilesize != 0
     ):
         msg = (
             f"Input tile size {cmdargs.intilesize} not divisible by "
-            + f"output tile size {cmdargs.outtilesize}"
-        )
+            + f"output tile size {cmdargs.outtilesize}")
         raise ValueError(msg)
 
     if (
