@@ -390,12 +390,24 @@ def get_nested(config, *keys, default=None):
 
 
 def reorder_flist(lazlistfull):
-    ff_sizes = []
-    for ff in lazlistfull:
-        fsize = Path(ff).stat().st_size
-        ff_sizes.append(fsize)
-    idx = np.argsort(-np.array(ff_sizes))  # descending order
-    return np.array(lazlistfull)[idx]
+    """
+    To have a more even processing time, distribute by mixed file size
+    """
+    # ff_sizes = []
+    # for ff in lazlistfull:
+    #     fsize = Path(ff).stat().st_size
+    #     ff_sizes.append(fsize)
+    # idx = np.argsort(-np.array(ff_sizes))  # descending order
+    # return np.array(lazlistfull)[idx]
+    files = sorted(lazlistfull, key=lambda f: Path(f).stat().st_size)
+    mixed_flist = []
+    for i in range(len(files) // 2):
+        mixed_flist.extend([files[i], files[-(i + 1)]])
+
+    if len(files) % 2:
+        mixed_flist.append(files[len(files) // 2])
+
+    return mixed_flist
 
 
 #################################################################################
