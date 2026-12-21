@@ -49,7 +49,7 @@ def get_projectsummarystats_cmd(config):
     """
     alsv_projectsummarystats.py [-h] [--indir INDIR]
     """
-    cmd = build_cmd("alsv_projectsummarystats", indir=config["directories"]["indir"])
+    cmd = build_cmd(" alsv_projectsummarystats", indir=config["directories"]["indir"])
     return cmd
 
 
@@ -76,6 +76,7 @@ def get_lidar_standardisation_cmd(config):
         minz=config["thresholds"]["minz"],
         maxz=config["thresholds"]["maxz"],
         binsize=config["resolutions"]["binsize"],
+        excludeclasses= ','.join(map(str, config["thresholds"]["excludeclasses"])),
     )
     return cmd
 
