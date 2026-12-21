@@ -59,6 +59,7 @@ DEFAULT_CONFIG = {
         "maxhag": 120.0,
         "tilemargin": 200,
         "clumpborder": 10,
+        "excludeclasses": [7,9,12,18]
     },
     "drivers": {
         "driver": "GTiff",
@@ -178,6 +179,10 @@ def getCmdargs(inputargs):
         type=float,
         default=get_nested(config, "thresholds", "clumpborder"),
     )
+    p.add_argument(
+        "--excludeclasses", type=int,
+        default=get_nested(config, "thresholds", "excludeclasses")        
+    )
 
     # drivers
     p.add_argument("--driver", default=get_nested(config, "drivers", "driver"))
@@ -236,7 +241,7 @@ def getCmdargs(inputargs):
         cmdargs.outtilesize = cmdargs.intilesize
         # if no outtilesize is set and 
         # tiles are greater than 1000 x 1000m, set to 1000m as default
-        if cmdargs.intilesize>1000.
+        if cmdargs.intilesize>1000.:
             cmdargs.outtilesize = 1000.
 
     ## resized tiles need to be smaller than intilesize
@@ -347,6 +352,7 @@ def write_config(cmdargs, prod_container, outfile):
             "maxhag": cmdargs.maxhag,
             "tilemargin": cmdargs.tilemargin,
             "clumpborder": cmdargs.clumpborder,
+            "excludeclasses": cmdargs.excludeclasses,
         },
         "drivers": {
             "driver": cmdargs.driver,
