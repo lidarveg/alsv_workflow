@@ -72,7 +72,7 @@ def submit_job(
     if dummy:
         print(f"{scheduler.submit_command} {scriptfile}")
         return None, str(logfile)
-
+    
     jobid = scheduler.submit(scriptfile)
     print(f"job: {jobid} submitted to batch queue")
     return jobid, str(logfile)
@@ -112,6 +112,7 @@ def run_wkf_step(
         fn_status.unlink()
 
     job_ids, logfiles = [], []
+
     for idx, cmd in enumerate(job_cmds[step_name]):
         jobid, logfile = submit_job(
             scheduler,
@@ -119,7 +120,7 @@ def run_wkf_step(
             config,
             idx,
             pref=pref,
-            memperjob=memperjob,
+            memperjob=memperjob[idx],#memperjob,
             timeperjob=timeperjob,
             dummy=cmdargs.dummy,
         )

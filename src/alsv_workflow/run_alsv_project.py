@@ -11,12 +11,17 @@ import re
 import sys
 import time
 from pathlib import Path
+import numpy as np
 
 import tomli
 import tomli_w
 
 from alsv_workflow import submit_jobs
 
+#######
+## testing 
+import fix_wkf_issues ###******************
+#########
 ## run script compiling list of jobs to submit
 from alsv_workflow.alsv_build_jobs import generate_cmd2submit
 from alsv_workflow.schedulers import SCHEDULERS, get_scheduler
@@ -33,7 +38,18 @@ WORKFLOW = {
     "product_mosaic",
     "flowacc",
 }
+MEMORY_OPTIONS = [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256]
 
+FLIST_TEST = {
+    "project_summary": False,
+    "lidar_standardisation": True,
+    "addhag": True,
+    "tile_products": True,
+    "dem_gapfill": False,
+    "alsv_canopyheightmodel": True,
+    "product_mosaic": False,
+    "flowacc": False,
+}
 
 ##############################################################################
 def getCmdargs(inputargs):
@@ -78,7 +94,7 @@ def get_proCmd(script, config):
     """
     add container to command
     """    
-    processingCommandName = f"{config['processing']['prod_container']}{script}"
+    processingCommandName = f"{config['processing']['prod_container']} {script}"
 
     return processingCommandName
 
@@ -147,57 +163,15 @@ def get_demf(directory):
     print(f"Found DEM: {demfile}")
 
     return demfile
-    
-##############################################################################
-def estimate_memory_usage(indir):
-    """
-    testing - will need lots of files to be processed to test stability
-    
-    estimate memory usage for the alsv workflow
-    - reading the complete laz file(s) is likely 
-      the biggest user
-    - tasks that do not read in the .laz files can use less
-    - if tiles exceed 1km it might require a higher mulitplier?
-    """
 
-    memory_options = [4, 8, 12, 20, 48, 96]
-    
-    laslist = list(Path(indir).glob('*.las'))
-    lazlist = list(Path(indir).glob('*.laz'))
-    ff_sizes=[]
-    value = None
-    if len(laslist)>0 or len(lazlist)>0:
-        if len(laslist)>0:
-            for fn in laslist:
-                size_bytes = fn.stat().st_size
-                size_gb = size_bytes / 1024**3
-                ff_sizes.append(size_gb)                
-                file_type = 'LAS'
-        else:
-            for fn in lazlist:
-                size_bytes = fn.stat().st_size
-                size_gb = size_bytes / 1024**3
-                ff_sizes.append(size_gb)
-                file_type = 'LAZ'                
-        ff_sizes=np.array(ff_sizes)
-        max_fs = np.max(ff_sizes)
-        median_fs = np.median(ff_sizes)
-        percentile_99 = np.percentile(ff_sizes,99)
-        # print(f"File_type = {file_type}")
-        # print(f"Max File size: {max_fs:.2f} GiB")
-        # print(f"Median File size: {median_fs:.2f} GiB")
-        # print(f"99th Percentile File size: {percentile_99:.2f} GiB")
-
-        if file_type=="LAZ":
-            value = int(np.ceil(max_fs * 20))
-        else:
-            value = int(np.ceil(max_fs * 7))
-    else:
-        raise ValueError(f"Directory contains not las/laz files: {indir}")
-    est_mem = min(x for x in memory_options if x >= value)
-    #print(f" Estimate Memory Usage = {est_mem}")
-    return est_mem
 ##############################################################################
+def format_jobs(job_cmds, step):
+    """Format jobs and memory allocations for submission."""
+    jobs = job_cmds[step]
+    mem_index = [sz for sz in MEMORY_OPTIONS if f"{sz}GB" in jobs]
+    j2submit = {step: [jobs[f"{sz}GB"] for sz in mem_index]}
+    return j2submit, mem_index
+
 def run_workflow(job_cmds, config, cmdargs):
     """
     NEED TO ADD A CHECK FOR COMPLETED STAGES?
@@ -219,58 +193,77 @@ def run_workflow(job_cmds, config, cmdargs):
         cmdargs,
         wait_time,
         sleep_time,
-        memperjob=est_mem,
+        memperjob=[4],
     )
     ## get pulse density and update toml
     if not cmdargs.no_auto_chm:
         get_pd_update_chm(log_dir, cmdargs.toml)
 
-    #############################
-    ## testing memory requirements
-    est_mem = estimate_memory_usage(config["directories"]["outdr_proc"])
-    #############################
-    
+    ## reformat jobs list
+    j2submit, mem_index = format_jobs(job_cmds, "lidar_standardisation")    
     submit_jobs.run_wkf_step(
         scheduler,
         "lidar_standardisation",
         "stz_laz",
         config,
-        job_cmds,
+        j2submit,
         log_dir,
         cmdargs,
         wait_time,
         sleep_time,
-        memperjob=est_mem,
-    )
-
-    #############################
-    ## testing memory requirements
-    est_mem = estimate_memory_usage(config["directories"]["indir"])
-    #############################
-    
+        memperjob=mem_index,
+    )    
+    #############################        
+    ## reformat jobs list
+    j2submit, mem_index = format_jobs(job_cmds, "addhag")    
     submit_jobs.run_wkf_step(
         scheduler,
         "addhag",
         "addhag",
         config,
-        job_cmds,
+        j2submit,
         log_dir,
         cmdargs,
         wait_time,
         sleep_time,
-        memperjob=est_mem,
-    )
+        memperjob=mem_index,
+    )     
+    
+    ###########################################################################
+    ## note if addhag fails, files might be partially written/corrupted
+    ## add a clean up / test in this scenario 
+    ## error not always detected
+    jobs_hag2fix = fix_wkf_issues.check_hag_contents(config)
+    if len(jobs_hag2fix)>0:
+        j_success = Path(log_dir / "addhag_success.txt")
+        if j_success.exists():
+            j_success.unlink(missing_ok=True)
+        submit_jobs.run_wkf_step(
+            scheduler,
+            "addhag",
+            "addhag",
+            config,
+            jobs_hag2fix,
+            log_dir,
+            cmdargs,
+            wait_time,
+            sleep_time,
+            memperjob=[20],
+        ) 
+   
+    ###########################################################################
+    j2submit, mem_index = format_jobs(job_cmds, "tile_products")
     submit_jobs.run_wkf_step(
         scheduler,
         "tile_products",
         "tps",
         config,
-        job_cmds,
+        j2submit,
         log_dir,
         cmdargs,
         wait_time,
         sleep_time,
-        memperjob=est_mem,
+        memperjob=mem_index,
     )
     submit_jobs.run_wkf_step(
         scheduler,
@@ -282,19 +275,20 @@ def run_workflow(job_cmds, config, cmdargs):
         cmdargs,
         wait_time,
         sleep_time,
-        memperjob=est_mem,
+        memperjob=[20],
     )
+    j2submit, mem_index = format_jobs(job_cmds, "alsv_canopyheightmodel")
     submit_jobs.run_wkf_step(
         scheduler,
         "alsv_canopyheightmodel",
         "chm",
         config,
-        job_cmds,
+        j2submit,
         log_dir,
         cmdargs,
         wait_time,
         sleep_time,
-        memperjob=est_mem,
+        memperjob=mem_index,
     )
     submit_jobs.run_wkf_step(
         scheduler,
@@ -323,7 +317,7 @@ def run_workflow(job_cmds, config, cmdargs):
         wait_time,
         sleep_time,
         timeperjob=20,
-        memperjob=48,
+        memperjob=[48],
     )
 
     ### create ba2 and ba3 archive

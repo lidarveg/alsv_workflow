@@ -143,9 +143,10 @@ class Slurm(Scheduler):
             f"#SBATCH --cpus-per-task={ncpus}",
             f"#SBATCH --mem={memsize}G",
             f"#SBATCH --time={hours}:00:00",
-        ]
+        ]        
         if logfile is not None:
-            lines += [f"#SBATCH --output={logfile}", f"#SBATCH --error={logfile}"]
+            lines += [  f"#SBATCH --output={logfile}",
+                        f"#SBATCH --error={logfile.with_suffix('.err')}",]
         return lines
 
     def submit(self, scriptfile):
