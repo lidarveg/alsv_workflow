@@ -200,7 +200,7 @@ def run_workflow(job_cmds, config, cmdargs):
         get_pd_update_chm(log_dir, cmdargs.toml)
 
     ## reformat jobs list
-    j2submit, mem_index = format_jobs(job_cmds, "lidar_standardisation")    
+    j2submit, mem_index = format_jobs(job_cmds, "lidar_standardisation") 
     submit_jobs.run_wkf_step(
         scheduler,
         "lidar_standardisation",
@@ -215,7 +215,7 @@ def run_workflow(job_cmds, config, cmdargs):
     )    
     #############################        
     ## reformat jobs list
-    j2submit, mem_index = format_jobs(job_cmds, "addhag")    
+    j2submit, mem_index = format_jobs(job_cmds, "addhag")        
     submit_jobs.run_wkf_step(
         scheduler,
         "addhag",

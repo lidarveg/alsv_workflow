@@ -302,6 +302,7 @@ def get_mem_est(indir, tile_s):
     raw_max_densities = {}
     file_mem_est = {}
     # Calculate maximum bin point count for each tile.
+    
     for filename in infiles:
         name = Path(filename).name
         lazfile = indir / filename
@@ -314,7 +315,7 @@ def get_mem_est(indir, tile_s):
             max_file_mem = min(x for x in MEMORY_OPTIONS if x >= value)
             #print(f"Reading file memory estimate: {max_file_mem}GiB")
             file_mem_est[f"{name}"] = max_file_mem
-            
+
     return file_mem_est
     
 def get_max_densities(indir, tile_s):
@@ -337,7 +338,7 @@ def get_max_densities(indir, tile_s):
         
     indir = Path(indir)
     infiles = list(Path(indir).glob("*.las")) or list(Path(indir).glob("*.laz"))
-        
+    
     raw_max_densities = {}    
     # Calculate maximum bin point count for each tile.
     for filename in infiles:
@@ -394,8 +395,7 @@ def split_list(files, n):
     return [files[i:i + n] for i in range(0, len(files), n)]
 
 def jobs_by_memory(file_memory,dr):
-    [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256]
-        
+            
     n_jobs={"4GB": 5,
             "8GB": 30,
             "12GB":	10,
@@ -411,9 +411,8 @@ def jobs_by_memory(file_memory,dr):
     jobs={}
     for memory, files_per_job in n_jobs.items():        
         filenames = [str(Path(dr).joinpath(name)) for name, mem in file_memory.items() if mem == int(memory.split("GB")[0])]
-        job_lists = split_list(filenames,files_per_job)        
+        job_lists = split_list(filenames,files_per_job) 
         jobs[f"{int(memory.split("GB")[0])}"]=job_lists
-
     return jobs
     
 #################################################################################
@@ -432,11 +431,11 @@ def generate_cmd2submit(args=None):
     job_cmds = get_cmds(config)
     
     file_mem_est = get_mem_est(config["directories"]["indir"], config["project_details"]["intilesize"])
-    indir_flist = jobs_by_memory(file_mem_est,config["directories"]["outdr_proc"])
-        
-    file_mem_est = get_max_densities(config["directories"]["outdr_proc"], config["resolutions"]["outtilesize"])
+    indir_flist = jobs_by_memory(file_mem_est,config["directories"]["indir"])
+    
+    file_mem_est = get_mem_est(config["directories"]["outdr_proc"], config["resolutions"]["outtilesize"])
     indexed_flist = jobs_by_memory(file_mem_est,config["directories"]["outdr_proc"])
-
+    
     jobs2submit = {
         "project_summary": batch_job(
             "project_summary", job_cmds,  config),
@@ -449,7 +448,7 @@ def generate_cmd2submit(args=None):
             "alsv_canopyheightmodel", job_cmds, config,flists=indexed_flist),
         "product_mosaic": batch_job("product_mosaic", job_cmds, config),
         "flowacc": batch_job("flowacc", job_cmds, config),}
-   
+    
     return jobs2submit
 
 
