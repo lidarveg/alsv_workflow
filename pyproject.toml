@@ -21,7 +21,7 @@ alsv-run = "alsv_workflow.run_alsv_project:main"
 alsv-build-archives = "alsv_workflow.build_data_archives:main"
 
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build>=0.13,<0.15"]
 build-backend = "uv_build"
 
 [tool.uv]
